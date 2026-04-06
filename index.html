@@ -1,0 +1,623 @@
+﻿<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>印表機租賃成本分析工具</title>
+  <style>
+    :root {
+      --bg: #f3f4f6;
+      --card: #ffffff;
+      --ink: #111827;
+      --muted: #6b7280;
+      --brand: #1f2937;
+      --accent: #0f766e;
+      --accent-2: #0b4f47;
+      --warn: #b45309;
+      --good: #166534;
+      --bad: #b91c1c;
+      --border: #e5e7eb;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif;
+      color: var(--ink);
+      background: linear-gradient(180deg, #eef2f7 0%, #f9fafb 60%);
+    }
+    header {
+      padding: 24px 20px 12px;
+      background: linear-gradient(120deg, #111827 0%, #1f2937 100%);
+      color: #fff;
+    }
+    header h1 {
+      margin: 0 0 6px;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+    header p {
+      margin: 0;
+      color: #cbd5f5;
+      font-size: 14px;
+    }
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 16px 16px 40px;
+      display: grid;
+      gap: 16px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.04);
+    }
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 16px;
+      color: var(--brand);
+    }
+    .field {
+      display: grid;
+      grid-template-columns: 1fr 120px;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    label {
+      font-size: 14px;
+      color: var(--ink);
+    }
+    .unit {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .help {
+      grid-column: 1 / -1;
+      font-size: 12px;
+      color: var(--muted);
+      margin: -4px 0 6px;
+      line-height: 1.4;
+    }
+    input[type="number"] {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      background: #fff;
+    }
+    input[type="number"]:focus {
+      outline: 2px solid rgba(15, 118, 110, 0.25);
+      border-color: var(--accent);
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+    .metric {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      background: #f9fafb;
+    }
+    .metric .label { font-size: 12px; color: var(--muted); }
+    .metric .value { font-size: 20px; font-weight: 700; margin-top: 6px; }
+    .metric .value.good { color: var(--good); }
+    .metric .value.bad { color: var(--bad); }
+    .decision {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+    }
+    .decision strong { font-size: 18px; }
+    .decision.good { border-color: rgba(22, 101, 52, 0.4); background: #f0fdf4; color: var(--good); }
+    .decision.bad { border-color: rgba(185, 28, 28, 0.4); background: #fef2f2; color: var(--bad); }
+    .warn {
+      font-size: 13px;
+      color: var(--warn);
+      background: #fffbeb;
+      border: 1px solid #fed7aa;
+      padding: 10px;
+      border-radius: 8px;
+      margin-top: 10px;
+      display: none;
+    }
+    .charts {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+      align-items: stretch;
+    }
+    canvas {
+      width: 100%;
+      height: 260px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+    }
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    button {
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--accent);
+      color: white;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: #ffffff;
+      color: var(--brand);
+    }
+    .footer-note {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 10px;
+    }
+
+    @media (max-width: 900px) {
+      .charts { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 760px) {
+      .grid { grid-template-columns: 1fr; }
+      .field { grid-template-columns: 1fr; }
+      .metrics { grid-template-columns: 1fr; }
+      button { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>印表機租賃成本分析工具</h1>
+    <p>每月成本與利潤快速評估，離線可用、免伺服器</p>
+  </header>
+
+  <main class="container">
+    <section class="grid">
+      <div class="card" style="grid-column: span 7;">
+        <h2>輸入區</h2>
+        <div class="field">
+          <label for="rent">每台月租金</label>
+          <input type="number" id="rent" min="0" step="0.01" placeholder="0" />
+          <div class="unit">元 / 台</div>
+        </div>
+        <div class="help">填寫目前每台印表機的月租費用（不含墨水、維修等額外成本）。</div>
+        <div class="field">
+          <label for="inkUsage">每月平均墨水用量</label>
+          <input type="number" id="inkUsage" min="0" step="0.01" placeholder="0" />
+          <div class="unit">ml / 台</div>
+        </div>
+        <div class="help">估算每台印表機平均每月耗用的墨水量（ml）。</div>
+        <div class="field">
+          <label for="inkPrice">墨水單價</label>
+          <input type="number" id="inkPrice" min="0" step="0.01" placeholder="0" />
+          <div class="unit">元 / ml</div>
+        </div>
+        <div class="help">墨水每毫升成本（可用採購價格 ÷ 容量換算）。</div>
+        <div class="field">
+          <label for="repairCount">每月平均維修次數</label>
+          <input type="number" id="repairCount" min="0" step="0.01" placeholder="0" />
+          <div class="unit">次 / 台</div>
+        </div>
+        <div class="help">每台每月平均維修頻率（例如 0.2 代表 5 個月維修一次）。</div>
+        <div class="field">
+          <label for="repairCost">每次維修成本</label>
+          <input type="number" id="repairCost" min="0" step="0.01" placeholder="0" />
+          <div class="unit">元 / 次</div>
+        </div>
+        <div class="help">單次維修平均費用（零件與維修費用合計）。</div>
+        <div class="field">
+          <label for="salary">員工月薪</label>
+          <input type="number" id="salary" min="0" step="0.01" placeholder="0" />
+          <div class="unit">元</div>
+        </div>
+        <div class="help">負責管理/維護印表機的人員月薪（若多人可填合計）。</div>
+        <div class="field">
+          <label for="totalUnits">管理總台數</label>
+          <input type="number" id="totalUnits" min="0" step="1" placeholder="0" />
+          <div class="unit">台</div>
+        </div>
+        <div class="help">目前由同一人員管理的印表機總台數，用於分攤人工成本。</div>
+        <div class="field">
+          <label for="travelCost">每次交通成本</label>
+          <input type="number" id="travelCost" min="0" step="0.01" placeholder="0" />
+          <div class="unit">元 / 次</div>
+        </div>
+        <div class="help">每次出勤維修的平均交通費（車資/停車等）。</div>
+        <div class="field">
+          <label for="failureRate">故障率</label>
+          <input type="number" id="failureRate" min="0" step="0.01" placeholder="0" />
+          <div class="unit">% / 台</div>
+        </div>
+        <div class="help">每次維修中需要更換整機的機率（%）。</div>
+        <div class="field">
+          <label for="replaceCost">更換成本</label>
+          <input type="number" id="replaceCost" min="0" step="0.01" placeholder="0" />
+          <div class="unit">元 / 台</div>
+        </div>
+        <div class="help">若故障需更換，單台更換成本。</div>
+        <div class="field">
+          <label for="outsourcePrice">外包月費（含維修/耗材/機器）</label>
+          <input type="number" id="outsourcePrice" min="0" step="0.01" placeholder="800" value="800" />
+          <div class="unit">元 / 台</div>
+        </div>
+        <div class="help">外包商每台每月報價（全包：設備、墨水、維修、交通、人力）。</div>
+        <div class="field">
+          <label for="revenuePrice">對外收費（每台月費）</label>
+          <input type="number" id="revenuePrice" min="0" step="0.01" placeholder="0" />
+          <div class="unit">元 / 台</div>
+        </div>
+        <div class="help">你對客戶收取的每台月費，用於計算利潤。</div>
+        <div class="warn" id="warnZero">管理總台數不可為 0，請輸入正數以計算人工分攤成本。</div>
+
+        <div class="actions" style="margin-top: 14px;">
+          <button id="saveBtn" type="button">儲存資料</button>
+          <button id="exportBtn" type="button" class="secondary">匯出 CSV</button>
+          <button id="resetBtn" type="button" class="secondary">清除輸入</button>
+        </div>
+        <div class="footer-note">所有數值皆以每月為單位。</div>
+      </div>
+
+      <div class="card" style="grid-column: span 5;">
+        <h2>計算結果（每台 / 每月）</h2>
+        <div class="metrics">
+          <div class="metric"><div class="label">墨水成本</div><div class="value" id="inkCost">0</div></div>
+          <div class="metric"><div class="label">維修成本</div><div class="value" id="repairCostOut">0</div></div>
+          <div class="metric"><div class="label">人工分攤成本</div><div class="value" id="laborCost">0</div></div>
+          <div class="metric"><div class="label">交通成本</div><div class="value" id="travelCostOut">0</div></div>
+          <div class="metric"><div class="label">風險成本</div><div class="value" id="riskCost">0</div></div>
+          <div class="metric"><div class="label">總成本（自做）</div><div class="value" id="totalCost">0</div></div>
+        </div>
+
+        <div style="margin-top: 12px;" class="metrics">
+          <div class="metric"><div class="label">每台成本差額（外包 - 自做）</div><div class="value" id="costDiff">0</div></div>
+          <div class="metric"><div class="label">總差額（每月）</div><div class="value" id="totalDiff">0</div></div>
+          <div class="metric"><div class="label">每台利潤（外包）</div><div class="value" id="profitOut">0</div></div>
+          <div class="metric"><div class="label">每台利潤（自做）</div><div class="value" id="profitSelf">0</div></div>
+          <div class="metric"><div class="label">總利潤（每月，外包）</div><div class="value" id="profitOutTotal">0</div></div>
+          <div class="metric"><div class="label">總利潤（每月，自做）</div><div class="value" id="profitSelfTotal">0</div></div>
+          <div class="metric"><div class="label">年利潤（外包）</div><div class="value" id="profitOutAnnual">0</div></div>
+          <div class="metric"><div class="label">年利潤（自做）</div><div class="value" id="profitSelfAnnual">0</div></div>
+        </div>
+
+        <div style="margin-top: 12px;">
+          <div class="decision" id="decisionBox">
+            <span>建議決策</span>
+            <strong id="decision">-</strong>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>視覺化</h2>
+      <div class="charts">
+        <div>
+          <div class="footer-note" style="margin-bottom: 6px;">成本比例圓餅圖</div>
+          <canvas id="pieChart" width="600" height="320"></canvas>
+        </div>
+        <div>
+          <div class="footer-note" style="margin-bottom: 6px;">自做 vs 外包利潤比較（每台 / 每月）</div>
+          <canvas id="barChart" width="600" height="320"></canvas>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const fields = [
+      "rent","inkUsage","inkPrice","repairCount","repairCost",
+      "salary","totalUnits","travelCost","failureRate","replaceCost","outsourcePrice","revenuePrice"
+    ];
+
+    const els = Object.fromEntries(fields.map(id => [id, document.getElementById(id)]));
+
+    const outputEls = {
+      inkCost: document.getElementById("inkCost"),
+      repairCostOut: document.getElementById("repairCostOut"),
+      laborCost: document.getElementById("laborCost"),
+      travelCostOut: document.getElementById("travelCostOut"),
+      riskCost: document.getElementById("riskCost"),
+      totalCost: document.getElementById("totalCost"),
+      costDiff: document.getElementById("costDiff"),
+      totalDiff: document.getElementById("totalDiff"),
+      profitOut: document.getElementById("profitOut"),
+      profitSelf: document.getElementById("profitSelf"),
+      profitOutTotal: document.getElementById("profitOutTotal"),
+      profitSelfTotal: document.getElementById("profitSelfTotal"),
+      profitOutAnnual: document.getElementById("profitOutAnnual"),
+      profitSelfAnnual: document.getElementById("profitSelfAnnual"),
+      decision: document.getElementById("decision"),
+      decisionBox: document.getElementById("decisionBox"),
+      warnZero: document.getElementById("warnZero"),
+    };
+
+    const pie = document.getElementById("pieChart");
+    const bar = document.getElementById("barChart");
+
+    const fmt = (n) => {
+      if (!Number.isFinite(n)) return "-";
+      return n.toLocaleString("zh-Hant", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    };
+
+    const loadSaved = () => {
+      const raw = localStorage.getItem("printerCostInputs");
+      if (!raw) return;
+      try {
+        const data = JSON.parse(raw);
+        fields.forEach(id => {
+          if (data[id] !== undefined) els[id].value = data[id];
+        });
+      } catch (_) {
+        // ignore
+      }
+    };
+
+    const saveData = () => {
+      const data = {};
+      fields.forEach(id => data[id] = els[id].value);
+      localStorage.setItem("printerCostInputs", JSON.stringify(data));
+    };
+
+    const clearData = () => {
+      fields.forEach(id => els[id].value = "");
+      localStorage.removeItem("printerCostInputs");
+      calculate();
+    };
+
+    const getNumber = (id) => {
+      const v = parseFloat(els[id].value);
+      return Number.isFinite(v) ? v : 0;
+    };
+
+    const calculate = () => {
+      const rent = getNumber("rent");
+      const inkUsage = getNumber("inkUsage");
+      const inkPrice = getNumber("inkPrice");
+      const repairCount = getNumber("repairCount");
+      const repairCost = getNumber("repairCost");
+      const salary = getNumber("salary");
+      const totalUnits = getNumber("totalUnits");
+      const travelCost = getNumber("travelCost");
+      const failureRate = getNumber("failureRate");
+      const replaceCost = getNumber("replaceCost");
+      const outsourcePrice = getNumber("outsourcePrice");
+      const revenuePrice = getNumber("revenuePrice");
+
+      const inkCost = inkUsage * inkPrice;
+      const repairCostOut = repairCount * repairCost;
+      const travelCostOut = repairCount * travelCost;
+      const riskCost = repairCount * (failureRate / 100) * replaceCost;
+
+      let laborCost = 0;
+      if (totalUnits <= 0) {
+        outputEls.warnZero.style.display = "block";
+      } else {
+        outputEls.warnZero.style.display = "none";
+        laborCost = salary / totalUnits;
+      }
+
+      const totalCost = rent + inkCost + repairCostOut + laborCost + travelCostOut + riskCost;
+      const costDiff = outsourcePrice - totalCost;
+      const totalDiff = totalUnits > 0 ? costDiff * totalUnits : NaN;
+
+      const profitOut = revenuePrice - outsourcePrice;
+      const profitSelf = revenuePrice - totalCost;
+      const profitOutTotal = totalUnits > 0 ? profitOut * totalUnits : NaN;
+      const profitSelfTotal = totalUnits > 0 ? profitSelf * totalUnits : NaN;
+      const profitOutAnnual = Number.isFinite(profitOutTotal) ? profitOutTotal * 12 : NaN;
+      const profitSelfAnnual = Number.isFinite(profitSelfTotal) ? profitSelfTotal * 12 : NaN;
+
+      outputEls.inkCost.textContent = fmt(inkCost);
+      outputEls.repairCostOut.textContent = fmt(repairCostOut);
+      outputEls.laborCost.textContent = fmt(laborCost);
+      outputEls.travelCostOut.textContent = fmt(travelCostOut);
+      outputEls.riskCost.textContent = fmt(riskCost);
+      outputEls.totalCost.textContent = fmt(totalCost);
+      outputEls.costDiff.textContent = fmt(costDiff);
+      outputEls.totalDiff.textContent = fmt(totalDiff);
+      outputEls.profitOut.textContent = fmt(profitOut);
+      outputEls.profitSelf.textContent = fmt(profitSelf);
+      outputEls.profitOutTotal.textContent = fmt(profitOutTotal);
+      outputEls.profitSelfTotal.textContent = fmt(profitSelfTotal);
+      outputEls.profitOutAnnual.textContent = fmt(profitOutAnnual);
+      outputEls.profitSelfAnnual.textContent = fmt(profitSelfAnnual);
+
+      applySignColor(outputEls.costDiff, costDiff);
+      applySignColor(outputEls.totalDiff, totalDiff);
+      applySignColor(outputEls.profitOut, profitOut);
+      applySignColor(outputEls.profitSelf, profitSelf);
+      applySignColor(outputEls.profitOutTotal, profitOutTotal);
+      applySignColor(outputEls.profitSelfTotal, profitSelfTotal);
+      applySignColor(outputEls.profitOutAnnual, profitOutAnnual);
+      applySignColor(outputEls.profitSelfAnnual, profitSelfAnnual);
+
+      if (totalUnits <= 0) {
+        outputEls.decision.textContent = "-";
+        outputEls.decisionBox.classList.remove("good", "bad");
+      } else if (totalCost <= outsourcePrice) {
+        outputEls.decision.textContent = "自做";
+        outputEls.decisionBox.classList.add("good");
+        outputEls.decisionBox.classList.remove("bad");
+      } else {
+        outputEls.decision.textContent = "外包";
+        outputEls.decisionBox.classList.add("bad");
+        outputEls.decisionBox.classList.remove("good");
+      }
+
+      drawPie({ rent, inkCost, repairCostOut, laborCost, travelCostOut, riskCost }, totalCost);
+      drawBar(profitSelf, profitOut);
+    };
+
+    const drawPie = (parts, total) => {
+      const ctx = pie.getContext("2d");
+      ctx.clearRect(0, 0, pie.width, pie.height);
+
+      if (!Number.isFinite(total) || total <= 0) {
+        drawEmpty(ctx, pie, "無資料");
+        return;
+      }
+
+      const colors = ["#1f2937", "#0f766e", "#7c3aed", "#2563eb", "#b45309", "#dc2626"];
+      const labels = ["月租金", "墨水", "維修", "人工", "交通", "風險"];
+      const values = [parts.rent, parts.inkCost, parts.repairCostOut, parts.laborCost, parts.travelCostOut, parts.riskCost];
+
+      let start = -Math.PI / 2;
+      values.forEach((v, i) => {
+        const angle = (v / total) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(pie.width / 2, pie.height / 2);
+        ctx.arc(pie.width / 2, pie.height / 2, Math.min(pie.width, pie.height) * 0.35, start, start + angle);
+        ctx.closePath();
+        ctx.fillStyle = colors[i];
+        ctx.fill();
+        start += angle;
+      });
+
+      // legend
+      ctx.font = "12px sans-serif";
+      ctx.fillStyle = "#111827";
+      labels.forEach((label, i) => {
+        const x = 20;
+        const y = 20 + i * 20;
+        ctx.fillStyle = colors[i];
+        ctx.fillRect(x, y - 10, 10, 10);
+        ctx.fillStyle = "#111827";
+        const pct = total > 0 ? Math.round((values[i] / total) * 100) : 0;
+        ctx.fillText(label + " " + pct + "%", x + 16, y);
+      });
+    };
+
+    const applySignColor = (el, value) => {
+      el.classList.remove("good", "bad");
+      if (!Number.isFinite(value)) return;
+      if (value > 0) el.classList.add("good");
+      if (value < 0) el.classList.add("bad");
+    };
+
+    const drawBar = (selfProfit, outProfit) => {
+      const ctx = bar.getContext("2d");
+      ctx.clearRect(0, 0, bar.width, bar.height);
+
+      if (!Number.isFinite(selfProfit) || !Number.isFinite(outProfit)) {
+        drawEmpty(ctx, bar, "無資料");
+        return;
+      }
+
+      const max = Math.max(Math.abs(selfProfit), Math.abs(outProfit), 1);
+      const centerY = bar.height * 0.6;
+      const barWidth = bar.width * 0.2;
+      const gap = bar.width * 0.15;
+      const baseX = bar.width * 0.25;
+
+      const drawSingle = (value, x, label, color) => {
+        const height = (Math.abs(value) / max) * (bar.height * 0.4);
+        const y = value >= 0 ? centerY - height : centerY;
+        ctx.fillStyle = color;
+        ctx.fillRect(x, y, barWidth, height);
+        ctx.fillStyle = "#111827";
+        ctx.font = "12px sans-serif";
+        ctx.fillText(label, x - 6, centerY + 20);
+        ctx.fillText(fmt(value), x - 6, y - 6);
+      };
+
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.beginPath();
+      ctx.moveTo(20, centerY);
+      ctx.lineTo(bar.width - 20, centerY);
+      ctx.stroke();
+
+      drawSingle(selfProfit, baseX, "自行維護", "#0f766e");
+      drawSingle(outProfit, baseX + barWidth + gap, "外包", "#1f2937");
+    };
+
+    const drawEmpty = (ctx, canvas, text) => {
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "14px sans-serif";
+      ctx.fillText(text, canvas.width / 2 - 18, canvas.height / 2);
+    };
+
+    const exportCSV = () => {
+      const data = fields.map(id => ({
+        label: document.querySelector(`label[for='${id}']`)?.textContent || id,
+        value: els[id].value
+      }));
+
+      const outputs = [
+        ["墨水成本", outputEls.inkCost.textContent],
+        ["維修成本", outputEls.repairCostOut.textContent],
+        ["人工分攤成本", outputEls.laborCost.textContent],
+        ["交通成本", outputEls.travelCostOut.textContent],
+        ["風險成本", outputEls.riskCost.textContent],
+        ["總成本（自做）", outputEls.totalCost.textContent],
+        ["每台成本差額（外包 - 自做）", outputEls.costDiff.textContent],
+        ["總差額（每月）", outputEls.totalDiff.textContent],
+        ["每台利潤（外包）", outputEls.profitOut.textContent],
+        ["每台利潤（自做）", outputEls.profitSelf.textContent],
+        ["總利潤（每月，外包）", outputEls.profitOutTotal.textContent],
+        ["總利潤（每月，自做）", outputEls.profitSelfTotal.textContent],
+        ["年利潤（外包）", outputEls.profitOutAnnual.textContent],
+        ["年利潤（自做）", outputEls.profitSelfAnnual.textContent],
+        ["建議決策", outputEls.decision.textContent]
+      ];
+
+      let csv = "類別,項目,數值\n";
+      data.forEach(d => {
+        csv += `輸入,${d.label},${d.value}\n`;
+      });
+      outputs.forEach(o => {
+        csv += `結果,${o[0]},${o[1]}\n`;
+      });
+
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, "0");
+      const d = String(now.getDate()).padStart(2, "0");
+      a.href = url;
+      a.download = `printer_cost_analysis_${y}${m}${d}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+
+    fields.forEach(id => {
+      els[id].addEventListener("input", () => {
+        calculate();
+        saveData();
+      });
+    });
+
+    document.getElementById("saveBtn").addEventListener("click", () => {
+      saveData();
+      calculate();
+    });
+    document.getElementById("exportBtn").addEventListener("click", exportCSV);
+    document.getElementById("resetBtn").addEventListener("click", clearData);
+
+    loadSaved();
+    calculate();
+  </script>
+</body>
+</html>
